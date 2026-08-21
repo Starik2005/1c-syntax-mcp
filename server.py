@@ -11,6 +11,16 @@ from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
 
+# Имя категории в дереве синтаксиса -> тип узла-листа.
+# Нельзя писать category[:-1]: для 'properties' это даёт 'propertie',
+# такой узел не проходит фильтр в _build_flat_index и свойство теряется.
+NODE_TYPE_BY_CATEGORY = {
+    'ctors': 'ctor',
+    'methods': 'method',
+    'properties': 'property',
+}
+
+
 class SyntaxIndex:
     """Индекс для быстрого поиска по синтаксису."""
     
@@ -64,8 +74,10 @@ class SyntaxIndex:
                     'type': node_type
                 })
         
-        # Обрабатываем методы, конструкторы, свойства
-        if node_type in ['ctor', 'method', 'property']:
+        # Обрабатываем методы, конструкторы, свойства.
+        # 'propertie' - тип из уже собранных syntax_tree.json (прежнее category[:-1]),
+        # принимаем его, чтобы существующий кэш не требовал переиндексации.
+        if node_type in ['ctor', 'method', 'property', 'propertie']:
             details = node.get('details', {})
             localized = details.get('localized_name', {})
             ru_name = localized.get('ru', '')
@@ -417,7 +429,7 @@ def build_syntax_index(extracted_dir: Path, output_json: Path) -> bool:
                             leaf_node = {
                                 "id": method_id,
                                 "name": display_name,
-                                "type": category[:-1],
+                                "type": NODE_TYPE_BY_CATEGORY[category],
                                 "details": {
                                     "localized_name": {
                                         "ru": ru_str,
