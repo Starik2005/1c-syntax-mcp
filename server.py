@@ -243,40 +243,44 @@ def find_and_extract_syntax_hbk(script_dir: Path) -> tuple[bool, str]:
             Path(r"C:\Program Files\1C\1CE\1cv8"),
         ])
     
-    version_path = None
+    # Перебираем версии от новой к старой и берём первую, где есть shcntx_ru.hbk:
+    # самая свежая установленная версия может идти без файлов справки (тонкий клиент
+    # или сервер - установка без компонент "Конфигуратор" и "Файлы справки").
+    hbk_file = None
+    found_any_version = False
     for base_path in base_paths:
         if not base_path.exists():
             continue
-        
-        # Получаем все директории с версиями
+
         version_dirs = []
         for item in base_path.iterdir():
             if item.is_dir() and item.name[0].isdigit():
                 version_dirs.append(item)
-        
-        if version_dirs:
-            # Сортируем по версии и берем последнюю
-            version_dirs.sort(key=lambda x: [int(p) for p in x.name.split('.')])
-            version_path = version_dirs[-1]
+
+        if not version_dirs:
+            continue
+
+        found_any_version = True
+        version_dirs.sort(key=lambda x: [int(p) for p in x.name.split('.')], reverse=True)
+
+        for version_path in version_dirs:
+            # shcntx_ru.hbk лежит в корне версии или в поддиректории bin
+            for candidate in (version_path / "shcntx_ru.hbk",
+                              version_path / "bin" / "shcntx_ru.hbk"):
+                if candidate.exists():
+                    hbk_file = candidate
+                    break
+            if hbk_file:
+                break
+
+        if hbk_file:
             break
-    
-    if not version_path:
+
+    if not found_any_version:
         return False, "Не найдена установленная версия 1С"
-    
-    # Ищем shcntx_ru.hbk (в корне версии или в поддиректории bin)
-    search_paths = [
-        version_path / "shcntx_ru.hbk",
-        version_path / "bin" / "shcntx_ru.hbk",
-    ]
-    
-    hbk_file = None
-    for path in search_paths:
-        if path.exists():
-            hbk_file = path
-            break
-    
+
     if not hbk_file:
-        return False, f"Файл shcntx_ru.hbk не найден в {version_path}"
+        return False, "Файл shcntx_ru.hbk не найден ни в одной из установленных версий 1С"
     
     import sys
     print(f"Найден файл: {hbk_file}", file=sys.stderr, flush=True)
